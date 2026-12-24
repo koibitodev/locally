@@ -31,7 +31,7 @@ public class MainActivity extends AppCompatActivity {
     private final ArrayDeque<String> console=new ArrayDeque<>(); private String origin;
     private final int PICK=40;
     @Override public void onCreate(Bundle state){super.onCreate(state); project=new Project(this);
-        getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){@Override public void handleOnBackPressed(){ if(web!=null){if(web.canGoBack())web.goBack();else new MaterialAlertDialogBuilder(MainActivity.this).setTitle("Return to launcher?").setNegativeButton("Stay",null).setPositiveButton("Exit",(d,w)->stopWeb()).show();}else if(settings)home();else finish(); }});
+        getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){@Override public void handleOnBackPressed(){ if(web!=null){if(web.canGoBack())web.goBack();else new MaterialAlertDialogBuilder(MainActivity.this).setTitle("Return to launcher?").setNegativeButton("Stay",null).setPositiveButton("Exit",(d,w)->stopWeb()).show();}else if(settings)home();else if(fetching)Toast.makeText(MainActivity.this,"Fetch is still running",Toast.LENGTH_SHORT).show();else finish(); }});
         home();
     }
     private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
@@ -67,10 +67,11 @@ public class MainActivity extends AppCompatActivity {
         SwitchMaterial spa=new SwitchMaterial(this);spa.setText("SPA navigation fallback");spa.setChecked(project.spa);content.addView(spa);gap(content,14);
         addButton(content,button("Save settings",true,()->{try{String folder=value(dir).replaceAll("/+$","");project.save(value(repo),value(branch),folder,value(entry),Integer.parseInt(value(port)),spa.isChecked(),value(pat));status="Settings saved.";home();}catch(Exception ex){new MaterialAlertDialogBuilder(this).setTitle("Check your settings").setMessage(message(ex)).setPositiveButton("OK",null).show();}}));gap(content,8);addButton(content,button("Cancel",false,this::home));gap(content,18);
         addButton(content,button("Clear browser data",false,()->new MaterialAlertDialogBuilder(this).setTitle("Clear browser data?").setMessage("Cookies and website storage will be removed. Downloaded frontend files are kept.").setNegativeButton("Cancel",null).setPositiveButton("Clear",(d,w)->{clearBrowserData();Toast.makeText(this,"Browser data cleared",Toast.LENGTH_SHORT).show();}).show()));}
-    private void clearBrowserData(){WebStorage.getInstance().deleteAllData();CookieManager.getInstance().removeAllCookies(null);WebView temp=new WebView(this);temp.clearCache(true);temp.clearHistory();temp.destroy();}
+    private void clearBrowserData(){clearBrowserData(null);}
+    private void clearBrowserData(Runnable after){WebStorage.getInstance().deleteAllData();WebView temp=new WebView(this);temp.clearCache(true);temp.clearHistory();temp.destroy();CookieManager.getInstance().removeAllCookies(ignored->{CookieManager.getInstance().flush();if(after!=null&&!isFinishing()&&!isDestroyed())after.run();});}
     private void startWeb(){if(!project.ready()||fetching||web!=null)return; try{
         origin="http://127.0.0.1:"+project.port;String key=project.key()+"\n"+project.port;
-        if(!key.equals(project.prefs.getString("browserSource",""))){clearBrowserData();project.prefs.edit().putString("browserSource",key).apply();}
+        if(!key.equals(project.prefs.getString("browserSource",""))){fetching=true;status="Preparing browser…";home();clearBrowserData(()->{project.prefs.edit().putString("browserSource",key).apply();fetching=false;startWeb();});return;}
         String token=UUID.randomUUID().toString();server=new LocalServer(project,token);server.start(5000,false);
         CookieManager cm=CookieManager.getInstance();cm.setAcceptCookie(true);cm.setCookie(origin,"locally_session="+token+"; Path=/; HttpOnly; SameSite=Strict");cm.flush();
         web=new WebView(this);web.setBackgroundColor(BG);WebSettings ws=web.getSettings();ws.setJavaScriptEnabled(true);ws.setDomStorageEnabled(true);ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);ws.setCacheMode(WebSettings.LOAD_NO_CACHE);ws.setMediaPlaybackRequiresUserGesture(true);ws.setSupportMultipleWindows(false);CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
