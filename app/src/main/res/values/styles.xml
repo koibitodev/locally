@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Locally" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">#B7E7CC</item><item name="colorOnPrimary">#103727</item>
+        <item name="colorSecondary">#B5CCC0</item><item name="colorSurface">#171B19</item>
+        <item name="colorOnSurface">#EDF3EF</item><item name="android:windowBackground">#101311</item>
+        <item name="android:statusBarColor">#101311</item><item name="android:navigationBarColor">#101311</item>
+        <item name="android:windowLightStatusBar">false</item><item name="android:windowLightNavigationBar">false</item>
+        <item name="android:fontFamily">sans</item><item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>
