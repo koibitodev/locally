@@ -13,6 +13,9 @@ import android.webkit.*;
 import android.widget.*;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
@@ -41,15 +44,19 @@ public class MainActivity extends AppCompatActivity {
     private TextView heading(String s,int size){TextView t=text(s,size,TEXT);t.setTypeface(Typeface.create("sans-serif-medium",Typeface.NORMAL));return t;}
     private MaterialButton button(String name,boolean filled,Runnable action){MaterialButton b=new MaterialButton(this,null,filled?com.google.android.material.R.attr.materialButtonStyle:com.google.android.material.R.attr.materialButtonOutlinedStyle);b.setText(name);b.setAllCaps(false);b.setTextSize(15);b.setCornerRadius(dp(18));b.setMinimumHeight(dp(56));b.setOnClickListener(v->action.run());return b;}
     private void addButton(LinearLayout row,MaterialButton b){row.addView(b,new LinearLayout.LayoutParams(-1,dp(58)));}
-    private void shell(){Window w=getWindow();w.getInsetsController().show(WindowInsets.Type.systemBars());w.setStatusBarColor(BG);w.setNavigationBarColor(BG);w.setDecorFitsSystemWindows(false);
+    private void shell(){Window w=getWindow();w.setStatusBarColor(BG);w.setNavigationBarColor(BG);WindowCompat.setDecorFitsSystemWindows(w,false);
         ScrollView scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);content=vertical();content.setPadding(dp(22),dp(20),dp(22),dp(26));
-        scroll.addView(content,new ScrollView.LayoutParams(-1,-2));scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});setContentView(scroll);scroll.requestApplyInsets();}
+        scroll.addView(content,new ScrollView.LayoutParams(-1,-2));scroll.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets i=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());v.setPadding(i.left,i.top,i.right,i.bottom);return insets;});setContentView(scroll);
+        scroll.post(()->{if(!scroll.isAttachedToWindow()||web!=null)return;
+            WindowInsetsControllerCompat controller=WindowCompat.getInsetsController(w,scroll);
+            controller.show(WindowInsetsCompat.Type.systemBars());scroll.requestApplyInsets();
+        });}
     private void home(){settings=false;shell(); LinearLayout bar=new LinearLayout(this);bar.setGravity(Gravity.CENTER_VERTICAL);
         TextView brand=heading("Locally",30);bar.addView(brand,new LinearLayout.LayoutParams(0,-2,1));MaterialButton cfg=button("Settings",false,()->settings());cfg.setEnabled(!fetching);bar.addView(cfg,new LinearLayout.LayoutParams(-2,dp(48)));content.addView(bar);gap(content,24);
         MaterialCardView card=new MaterialCardView(this);card.setCardBackgroundColor(SURFACE);card.setRadius(dp(22));card.setStrokeWidth(0);card.setCardElevation(0);LinearLayout inner=vertical();inner.setPadding(dp(20),dp(19),dp(20),dp(20));card.addView(inner);content.addView(card,new LinearLayout.LayoutParams(-1,-2));
         TextView state=text(project.ready()?"READY TO LAUNCH":"NOT DOWNLOADED",12,ACCENT);state.setLetterSpacing(.09f);inner.addView(state);gap(inner,12);inner.addView(heading(project.repo,22));gap(inner,6);inner.addView(text(project.branch+"  /  "+(project.directory.isEmpty()?"repository root":project.directory),14,MUTED));
         if(project.ready()){gap(inner,14);String sha=project.sha();inner.addView(text("Commit "+sha.substring(0,Math.min(8,sha.length())),13,TEXT));inner.addView(text("Fetched "+android.text.format.DateFormat.format("dd MMM · HH:mm",project.prefs.getLong("date",0)),13,MUTED));}
-        gap(content,20);progress=new LinearProgressIndicator(this);progress.setIndeterminate(true);progress.setVisibility(fetching?View.VISIBLE:View.GONE);content.addView(progress);statusView=text(status.isEmpty()?(project.ready()?"Available offline.":"Fetch a frontend to get started."):status,14,MUTED);content.addView(statusView);gap(content,14);
+        gap(content,20);progress=new LinearProgressIndicator(this);progress.setVisibility(View.GONE);progress.setIndeterminate(true);progress.setVisibility(fetching?View.VISIBLE:View.GONE);content.addView(progress);statusView=text(status.isEmpty()?(project.ready()?"Available offline.":"Fetch a frontend to get started."):status,14,MUTED);content.addView(statusView);gap(content,14);
         MaterialButton fetch=button(fetching?"Fetching…":"Fetch",false,()->fetch(false));fetch.setEnabled(!fetching);addButton(content,fetch);gap(content,8);MaterialButton start=button("Start",true,()->startWeb());start.setEnabled(project.ready()&&!fetching);addButton(content,start);
         gap(content,8);MaterialButton both=button("Fetch & start",false,()->fetch(true));both.setEnabled(!fetching);addButton(content,both);
         gap(content,24);if(project.canRollback()){MaterialButton rollback=button("Switch to previous version",false,()->new MaterialAlertDialogBuilder(this).setTitle("Switch snapshot?").setMessage("The current version will become the previous version.").setNegativeButton("Cancel",null).setPositiveButton("Switch",(d,w)->{try{project.rollback();status="Snapshot switched.";}catch(Exception e){status=message(e);}home();}).show());rollback.setEnabled(!fetching);addButton(content,rollback);}
@@ -80,7 +87,12 @@ public class MainActivity extends AppCompatActivity {
             @Override public boolean onRenderProcessGone(WebView v,RenderProcessGoneDetail detail){stopWeb();status="WebView stopped. Try starting again.";home();return true;}});
         web.setWebChromeClient(new WebChromeClient(){@Override public boolean onConsoleMessage(ConsoleMessage m){log(m.messageLevel()+": "+m.message()+" (line "+m.lineNumber()+")");return true;}@Override public boolean onShowFileChooser(WebView w,ValueCallback<Uri[]> callback,FileChooserParams p){if(chooser!=null)chooser.onReceiveValue(null);chooser=callback;try{startActivityForResult(p.createIntent(),PICK);return true;}catch(Exception e){chooser.onReceiveValue(null);chooser=null;return true;}}});
         web.setDownloadListener((url,userAgent,disposition,mime,length)->download(url,userAgent,disposition,mime));
-        setContentView(web);getWindow().setDecorFitsSystemWindows(false);WindowInsetsController c=getWindow().getInsetsController();c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);c.hide(WindowInsets.Type.systemBars());web.loadUrl(origin+"/"+Uri.encode(project.entry,"/"));
+        setContentView(web);WindowCompat.setDecorFitsSystemWindows(getWindow(),false);
+        WebView preview=web;preview.post(()->{if(web!=preview||!preview.isAttachedToWindow())return;
+            WindowInsetsControllerCompat c=WindowCompat.getInsetsController(getWindow(),preview);
+            c.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            c.hide(WindowInsetsCompat.Type.systemBars());
+        });web.loadUrl(origin+"/"+Uri.encode(project.entry,"/"));
     }catch(Exception e){stopWeb();status="Couldn't start: "+message(e);home();}}
     private void log(String s){if(console.size()>=150)console.removeFirst();console.addLast(s.length()>1000?s.substring(0,1000):s);}
     private void showConsole(){ScrollView scroll=new ScrollView(this);TextView t=text(String.join("\n\n",console),12,TEXT);t.setTypeface(Typeface.MONOSPACE);t.setTextIsSelectable(true);t.setPadding(dp(20),dp(12),dp(20),dp(12));scroll.addView(t);new MaterialAlertDialogBuilder(this).setTitle("Browser console").setView(scroll).setNeutralButton("Clear",(d,w)->{console.clear();home();}).setPositiveButton("Close",null).show();}
