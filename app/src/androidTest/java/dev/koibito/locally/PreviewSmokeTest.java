@@ -20,6 +20,7 @@ import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
@@ -62,12 +63,12 @@ public class PreviewSmokeTest {
             });
             write(snapshot,"details.html","Refreshed page");
             pressBack();
-            onView(withText("Refresh")).perform(click());
+            onView(withText("Refresh")).inRoot(isDialog()).perform(click());
             awaitTitle(scenario,"Refreshed page");
-            pressBack();onView(withText("Leave")).perform(click());
+            pressBack();onView(withText("Leave")).inRoot(isDialog()).perform(click());
             onView(withText("Start")).perform(click());
             awaitTitle(scenario,"Main page");
-            pressBack();onView(withText("Leave")).perform(click());
+            pressBack();onView(withText("Leave")).inRoot(isDialog()).perform(click());
         }finally{project.prefs.edit().clear().commit();Fetcher.delete(snapshot);}
     }
 }
