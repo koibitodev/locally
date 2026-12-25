@@ -6,6 +6,8 @@ import android.graphics.drawable.ColorDrawable;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowInsets;
+import android.view.inspector.WindowInspector;
+import android.widget.Button;
 import android.webkit.WebView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
@@ -16,11 +18,9 @@ import java.io.File;
 import java.io.FileWriter;
 import java.util.concurrent.atomic.AtomicReference;
 import static androidx.test.espresso.Espresso.onView;
-import static androidx.test.espresso.Espresso.pressBack;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
-import static androidx.test.espresso.matcher.RootMatchers.isDialog;
 import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
@@ -43,6 +43,24 @@ public class PreviewSmokeTest {
         }
         fail("Expected page "+title+", got "+actual.get());
     }
+    private static Button findButton(View view,String label){
+        if(view instanceof Button && label.contentEquals(((Button)view).getText()) && view.isShown())return (Button)view;
+        if(view instanceof ViewGroup){ViewGroup g=(ViewGroup)view;for(int i=0;i<g.getChildCount();i++){Button found=findButton(g.getChildAt(i),label);if(found!=null)return found;}}
+        return null;
+    }
+    // The system's transient navigation bars can leave emulator windows without focus
+    // while Espresso is picking a root. Invoke the actual back callback and dialog
+    // button without Espresso's window-focus requirement.
+    private static void clickPreviewDialog(ActivityScenario<MainActivity> scenario,String label){
+        scenario.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
+        scenario.onActivity(a->{
+            for(View root:WindowInspector.getGlobalWindowViews()){
+                Button action=findButton(root,label);
+                if(action!=null){assertTrue(action.performClick());return;}
+            }
+            fail("Visible dialog action not found: "+label);
+        });
+    }
     @Test public void chooseRootHtmlRefreshAndReturn() throws Exception {
         Context ctx=ApplicationProvider.getApplicationContext();
         Project project=new Project(ctx);
@@ -62,13 +80,12 @@ public class PreviewSmokeTest {
                 assertTrue(parent.getRootWindowInsets().isVisible(WindowInsets.Type.statusBars()));
             });
             write(snapshot,"details.html","Refreshed page");
-            pressBack();
-            onView(withText("Refresh")).inRoot(isDialog()).perform(click());
+            clickPreviewDialog(scenario,"Refresh");
             awaitTitle(scenario,"Refreshed page");
-            pressBack();onView(withText("Leave")).inRoot(isDialog()).perform(click());
-            onView(withText("Start")).perform(click());
+            clickPreviewDialog(scenario,"Leave");
+            scenario.onActivity(a->{Button start=findButton(a.getWindow().getDecorView(),"Start");assertNotNull(start);assertTrue(start.performClick());});
             awaitTitle(scenario,"Main page");
-            pressBack();onView(withText("Leave")).inRoot(isDialog()).perform(click());
+            clickPreviewDialog(scenario,"Leave");
         }finally{project.prefs.edit().clear().commit();Fetcher.delete(snapshot);}
     }
 }
