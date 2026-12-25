@@ -6,7 +6,7 @@ import java.util.*;
 
 final class LocalServer extends NanoHTTPD {
     private final File root; private final String entry, token; private final boolean spa; private final int port;
-    LocalServer(Project p,String token) { super("127.0.0.1",p.port); root=p.current(); entry=p.entry; spa=p.spa; this.token=token; port=p.port; }
+    LocalServer(Project p,String token,String page) { super("127.0.0.1",p.port); root=p.current(); entry=page; spa=p.spa; this.token=token; port=p.port; }
     @Override public Response serve(IHTTPSession s) {
         String host=s.getHeaders().getOrDefault("host","");
         if(!host.equals("127.0.0.1:"+port)) return error(Response.Status.FORBIDDEN,"Invalid host");

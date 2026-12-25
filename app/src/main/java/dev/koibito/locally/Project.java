@@ -12,12 +12,15 @@ import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import java.io.File;
+import java.util.*;
 
 final class Project {
     final SharedPreferences prefs;
     final File root;
     String repo, branch, directory, entry;
     int port;
+    static final String DEFAULT_STATUS_COLOR="#101311";
+    String statusColor;
     boolean spa;
     Project(Context c) {
         prefs = c.getSharedPreferences("locally", Context.MODE_PRIVATE);
@@ -25,7 +28,25 @@ final class Project {
         repo = prefs.getString("repo", "koibitodev/chat"); branch = prefs.getString("branch", "dev");
         directory = prefs.getString("directory", "Frontend"); entry = prefs.getString("entry", "index.html");
         port = prefs.getInt("port", 8765); spa = prefs.getBoolean("spa", true);
+        String saved=prefs.getString("statusColor",DEFAULT_STATUS_COLOR);
+        try {statusColor=normalizeColor(saved);} catch(IllegalArgumentException e){statusColor=DEFAULT_STATUS_COLOR;}
     }
+    static String normalizeColor(String value) {
+        String s=value.trim();
+        if(!s.startsWith("#"))s="#"+s;
+        if(!s.matches("#[0-9a-fA-F]{6}"))throw new IllegalArgumentException("Status bar color must be a 6-digit hex color (e.g. #101311).");
+        return s.toUpperCase(Locale.ROOT);
+    }
+    static List<String> htmlPages(File root) {
+        File[] files=root.listFiles(f->f.isFile() && f.getName().toLowerCase(Locale.ROOT).endsWith(".html") && f.getName().length()>5 && safePath(f.getName()));
+        List<String> names=new ArrayList<>();
+        if(files!=null) {
+            for(File file:files)names.add(file.getName());
+            names.sort(String.CASE_INSENSITIVE_ORDER.thenComparing(Comparator.naturalOrder()));
+        }
+        return new ArrayList<>(names.subList(0,Math.min(10,names.size())));
+    }
+    List<String> htmlPages(){return ready()?htmlPages(current()):Collections.emptyList();}
     String key() { return repo + "\n" + branch + "\n" + directory + "\n" + entry; }
     boolean ready() { return key().equals(prefs.getString("source", "")) && new File(current(), entry).isFile(); }
     File current() { return new File(root, prefs.getString("current", "none")); }
@@ -42,11 +63,12 @@ final class Project {
         if ((!directory.isEmpty() && !safePath(directory)) || !safePath(entry)) throw new IllegalArgumentException("Use relative directory and entry paths without '..'.");
         if (port < 1024 || port > 65535) throw new IllegalArgumentException("Port must be 1024–65535.");
     }
-    void save(String repo, String branch, String directory, String entry, int port, boolean spa, String token) throws Exception {
+    void save(String repo, String branch, String directory, String entry, int port, boolean spa, String token, String color) throws Exception {
         validate(repo, branch, directory, entry, port);
+        String normalized=normalizeColor(color);
         String secret = encrypt(token);
-        if (!prefs.edit().putString("repo", repo).putString("branch", branch).putString("directory", directory).putString("entry", entry).putInt("port", port).putBoolean("spa", spa).putString("token", secret).commit()) throw new java.io.IOException("Could not save settings.");
-        this.repo=repo; this.branch=branch; this.directory=directory; this.entry=entry; this.port=port; this.spa=spa;
+        if (!prefs.edit().putString("repo", repo).putString("branch", branch).putString("directory", directory).putString("entry", entry).putInt("port", port).putBoolean("spa", spa).putString("token", secret).putString("statusColor",normalized).commit()) throw new java.io.IOException("Could not save settings.");
+        this.repo=repo; this.branch=branch; this.directory=directory; this.entry=entry; this.port=port; this.spa=spa; this.statusColor=normalized;
     }
     private static SecretKey secretKey() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);

@@ -1,4 +1,4 @@
-name: Android debug build
+name: Android build and signing
 on:
   push:
     branches: [main]
@@ -21,16 +21,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-      - run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug
-      - name: Verify and package APK
-        run: |
-          mkdir -p output
-          cp app/build/outputs/apk/debug/app-debug.apk output/Locally-1.0.1-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose output/Locally-1.0.1-debug.apk
-          (cd output && sha256sum *.apk > SHA256SUMS.txt)
+      - run: gradle --no-daemon testDebugUnitTest lintDebug assembleDebug assembleRelease
+      - name: Sign release or package debug fallback
+        env:
+          KEY_JSON: ${{ secrets.KEY_JSON }}
+        run: python3 scripts/package_apk.py
       - uses: actions/upload-artifact@v4
         with:
-          name: Locally-debug
+          name: Locally-apk
           path: output/
           if-no-files-found: error
   smoke:
@@ -77,7 +75,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Locally-debug
+          name: Locally-apk
           path: output
       - run: gh release create "$GITHUB_REF_NAME" output/* --repo "$GITHUB_REPOSITORY" --title "Locally $GITHUB_REF_NAME" --generate-notes
         env:

@@ -20,5 +20,17 @@ public class FetcherTest {
     @Test(expected=IOException.class) public void rejectsZipSlip() throws Exception {try(ZipInputStream z=zip("repo/Frontend/../escape")){Fetcher.extract(z,temp.newFolder(),"Frontend",s->{});}}
     @Test(expected=IOException.class) public void rejectsMissingFolder() throws Exception {try(ZipInputStream z=zip("repo/Backend/x")){Fetcher.extract(z,temp.newFolder(),"Frontend",s->{});}}
     @Test public void validatesPaths(){assertTrue(Project.safePath("assets/main.js"));assertFalse(Project.safePath("a/../b"));assertFalse(Project.safePath("/a"));assertFalse(Project.safePath("a//b"));}
+    @Test public void rootHtmlMenuIsSortedLimitedAndNeverRecursive() throws Exception {
+        File root=temp.newFolder();
+        for(int i=12;i>=0;i--) new File(root,String.format(java.util.Locale.ROOT,"page%02d.html",i)).createNewFile();
+        new File(root,"notes.txt").createNewFile();
+        File nested=new File(root,"nested.html");nested.mkdir();
+        new File(nested,"aaa.html").createNewFile();
+        java.util.List<String> pages=Project.htmlPages(root);
+        assertEquals(10,pages.size());assertEquals("page00.html",pages.get(0));assertEquals("page09.html",pages.get(9));
+        assertFalse(pages.contains("nested.html"));assertFalse(pages.contains("aaa.html"));
+    }
+    @Test public void normalizesStatusBarColor(){assertEquals("#A1B2C3",Project.normalizeColor("a1b2c3"));}
+    @Test(expected=IllegalArgumentException.class) public void rejectsBadColor(){Project.normalizeColor("#123");}
     @Test public void servesModuleMime(){assertEquals("text/javascript; charset=utf-8",LocalServer.mime("app.mjs"));assertEquals("application/wasm",LocalServer.mime("module.wasm"));}
 }
