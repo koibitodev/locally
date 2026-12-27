@@ -11,7 +11,7 @@ import hashlib
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "output"
 APKSIGNER = Path(os.environ["ANDROID_HOME"]) / "build-tools/35.0.0/apksigner"
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 DEBUG = ROOT / "app/build/outputs/apk/debug/app-debug.apk"
 RELEASE = ROOT / "app/build/outputs/apk/release/app-release-unsigned.apk"
 

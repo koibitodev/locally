@@ -17,14 +17,22 @@ import java.util.*;
 final class Project {
     final SharedPreferences prefs;
     final File root;
+    final String id;
+    String name, treeUri;
+    boolean local, hideStatus;
     String repo, branch, directory, entry;
     int port;
     static final String DEFAULT_STATUS_COLOR="#101311";
     String statusColor;
     boolean spa;
-    Project(Context c) {
-        prefs = c.getSharedPreferences("locally", Context.MODE_PRIVATE);
-        root = new File(c.getFilesDir(), "snapshots"); root.mkdirs();
+    Project(Context c) { this(c,"default"); }
+    Project(Context c,String id) {
+        this.id=id;
+        prefs = c.getSharedPreferences(id.equals("default")?"locally":"project_"+id, Context.MODE_PRIVATE);
+        root = id.equals("default")?new File(c.getFilesDir(),"snapshots"):new File(new File(c.getFilesDir(),"projects"),id);
+        root.mkdirs();
+        name=prefs.getString("name","Default project"); local=prefs.getBoolean("local",false);
+        treeUri=prefs.getString("treeUri","");hideStatus=prefs.getBoolean("hideStatus",false);
         repo = prefs.getString("repo", "koibitodev/chat"); branch = prefs.getString("branch", "dev");
         directory = prefs.getString("directory", "Frontend"); entry = prefs.getString("entry", "index.html");
         port = prefs.getInt("port", 8765); spa = prefs.getBoolean("spa", true);
@@ -46,11 +54,12 @@ final class Project {
         }
         return new ArrayList<>(names.subList(0,Math.min(10,names.size())));
     }
-    List<String> htmlPages(){return ready()?htmlPages(current()):Collections.emptyList();}
-    String key() { return repo + "\n" + branch + "\n" + directory + "\n" + entry; }
-    boolean ready() { return key().equals(prefs.getString("source", "")) && new File(current(), entry).isFile(); }
+    List<String> htmlPages(){return hasSnapshot()?htmlPages(current()):Collections.emptyList();}
+    boolean hasSnapshot(){return key().equals(prefs.getString("source",""))&&current().isDirectory();}
+    String key() { if(local)return "local\n"+treeUri+"\n"+entry; return repo + "\n" + branch + "\n" + directory + "\n" + entry; }
+    boolean ready() { return (!local||!treeUri.isEmpty()) && key().equals(prefs.getString("source", "")) && new File(current(), entry).isFile(); }
     File current() { return new File(root, prefs.getString("current", "none")); }
-    boolean canRollback() { return ready() && key().equals(prefs.getString("previousSource", "")) && new File(new File(root, prefs.getString("previous", "none")), entry).isFile(); }
+    boolean canRollback() { return !local && ready() && key().equals(prefs.getString("previousSource", "")) && new File(new File(root, prefs.getString("previous", "none")), entry).isFile(); }
     String sha() { return prefs.getString("sha", ""); }
     static boolean safePath(String s) {
         if (s.isEmpty() || s.startsWith("/") || s.contains("\\") || s.contains("\u0000")) return false;
@@ -63,12 +72,16 @@ final class Project {
         if ((!directory.isEmpty() && !safePath(directory)) || !safePath(entry)) throw new IllegalArgumentException("Use relative directory and entry paths without '..'.");
         if (port < 1024 || port > 65535) throw new IllegalArgumentException("Port must be 1024–65535.");
     }
-    void save(String repo, String branch, String directory, String entry, int port, boolean spa, String token, String color) throws Exception {
-        validate(repo, branch, directory, entry, port);
+    void save(String repo, String branch, String directory, String entry, int port, boolean spa, String token, String color, String name, boolean local, String tree, boolean hideStatus) throws Exception {
+        name=ProjectStore.validateName(name);
+        if(local){if(tree.isEmpty())throw new IllegalArgumentException("Choose a local folder first.");
+            if(!safePath(entry))throw new IllegalArgumentException("Use a relative entry file.");
+            if(port<1024||port>65535)throw new IllegalArgumentException("Port must be 1024–65535.");
+        }else validate(repo, branch, directory, entry, port);
         String normalized=normalizeColor(color);
         String secret = encrypt(token);
-        if (!prefs.edit().putString("repo", repo).putString("branch", branch).putString("directory", directory).putString("entry", entry).putInt("port", port).putBoolean("spa", spa).putString("token", secret).putString("statusColor",normalized).commit()) throw new java.io.IOException("Could not save settings.");
-        this.repo=repo; this.branch=branch; this.directory=directory; this.entry=entry; this.port=port; this.spa=spa; this.statusColor=normalized;
+        if (!prefs.edit().putString("repo", repo).putString("branch", branch).putString("directory", directory).putString("entry", entry).putInt("port", port).putBoolean("spa", spa).putString("token", secret).putString("statusColor",normalized).putString("name",name).putBoolean("local",local).putString("treeUri",tree).putBoolean("hideStatus",hideStatus).commit()) throw new java.io.IOException("Could not save settings.");
+        this.repo=repo; this.branch=branch; this.directory=directory; this.entry=entry; this.port=port; this.spa=spa; this.statusColor=normalized; this.name=name;this.local=local;this.treeUri=tree;this.hideStatus=hideStatus;
     }
     private static SecretKey secretKey() throws Exception {
         KeyStore ks=KeyStore.getInstance("AndroidKeyStore"); ks.load(null);

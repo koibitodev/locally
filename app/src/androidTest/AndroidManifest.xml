@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <provider android:name="dev.koibito.locally.MockTreeProvider" android:authorities="dev.koibito.locally.smoke.tree" android:exported="true" android:grantUriPermissions="true" />
+    </application>
+</manifest>

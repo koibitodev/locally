@@ -20,3 +20,8 @@ Java 17, Android SDK 35, Gradle 8.9. Run `gradle testDebugUnitTest lintDebug ass
 
 ### Startup regression test
 CI also launches the application on an Android 15 emulator, opens Settings, returns to the launcher and recreates the Activity. This checks window-insets initialization and Material layout inflation on a running Android system, not just the JVM build.
+
+## Projects and local folders (1.2.0)
+The old single project is preserved as **Default project**. Use the plus button to create a project and the left menu to switch. Names, source mode, repository settings, encrypted token, entry file, port, status bar and snapshots are independent. Ports are unique within the app, so origin-based website storage is separate; cookies on the same loopback host are not fully isolated.
+
+Local mode opens Android's Storage Access Framework folder picker and retains read permission. It copies a bounded read-only snapshot (192 MiB, 20,000 items) of the selected tree on save, switch, Sync, Start, and preview Refresh. Relative assets and nested folders are included. No files in the original folder are modified or deleted. The app can fall back to the first top-level HTML when the configured entry is missing. Local folder access needs to be reselected if Android revokes the persisted permission. Project deletion removes only private data and requires at least one other project.

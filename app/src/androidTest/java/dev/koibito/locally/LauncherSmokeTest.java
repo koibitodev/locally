@@ -13,6 +13,7 @@ import static org.junit.Assert.*;
 public class LauncherSmokeTest {
     private static View byText(View view, String text) {
         if (view instanceof TextView && text.contentEquals(((TextView)view).getText())) return view;
+        if(view.getContentDescription()!=null&&text.contentEquals(view.getContentDescription()))return view;
         if (view instanceof ViewGroup) {
             ViewGroup parent=(ViewGroup)view;
             for(int i=0;i<parent.getChildCount();i++) {
